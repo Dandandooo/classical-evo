@@ -1,0 +1,10 @@
+# Caches
+__pycache__
+.DS_Store
+
+# Logs
+*.log
+
+# User Settings
+.vscode/
+.idea/
