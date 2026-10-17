@@ -1,0 +1,34 @@
+from egg.es.fitness import ZScoreFitness
+from egg.es.layers import linear_layers
+from egg.es.noise import LowRankNoise
+from egg.es.perturb import LowRankPerturbation
+from egg.es.update import SGDUpdate
+
+
+class EggrollES:
+    """One ES step is perturb() -> evaluate the population -> step(rewards). Each stage is a swappable component:
+    noise (how perturbations are sampled), perturbation (how they are applied), fitness (rewards -> member weights),
+    update (member weights -> parameter change)."""
+
+    def __init__(self, layers, noise, perturbation, fitness, update):
+        self.layers, self.noise, self.perturbation, self.fitness, self.update = layers, noise, perturbation, fitness, update
+        self.current = None
+
+    @classmethod
+    def from_config(cls, model, config, layers=None):
+        layers = layers if layers is not None else linear_layers(model)
+        return cls(layers,
+                   LowRankNoise(config.population, config.rank, config.seed),
+                   LowRankPerturbation(layers, config.sigma, config.rank),
+                   ZScoreFitness(),
+                   SGDUpdate(config.lr, config.rank))
+
+    def perturb(self):
+        self.current = {l: self.noise.sample(l) for l in self.layers}
+        self.perturbation.set(self.current)
+
+    def step(self, rewards):
+        """rewards: [N, M] tensor, member x prompt."""
+        self.perturbation.clear()
+        self.update(self.current, self.fitness(rewards))
+        self.current = None
