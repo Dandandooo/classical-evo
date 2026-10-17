@@ -1,13 +1,13 @@
 # Classical ES for LLMs
 
-_Authors: Daniel Philipov_
-
-<div style="column-count: 4; column-gap: 4 rem;">
-    Daniel Philipov <br> <it>dp33@illinois.edu</it>
-    Jahnavi Ravipudi <br> <it>jr84@illinois.edu</it>
-    Sree Vinay Ravuru <br> <it>sravuru2@illinois.edu</it>
-    Adithyaa Veerabathiran Seran <br> <it>av72@illinois.edu</it>
-</div>
+<table>
+  <tr>
+    <td align="center">Daniel Philipov<br><i>dp33@illinois.edu</i></td>
+    <td align="center">Jahnavi Ravipudi<br><i>jr84@illinois.edu</i></td>
+    <td align="center">Sree Vinay Ravuru<br><i>sravuru2@illinois.edu</i></td>
+    <td align="center">Adithyaa Veerabathiran Seran<br><i>av72@illinois.edu</i></td>
+  </tr>
+</table>
 
 This project will cover techniques inspired by classical machine learning that haven't yet been implemented for LLMs.
 Below is a short list of techniques we will try:
