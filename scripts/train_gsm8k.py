@@ -7,6 +7,7 @@ from egg import EggrollConfig, EggrollTrainer
 from egg.data import load_gsm8k
 from egg.patches import qwen3_5
 from egg.rewards import numeric_match
+from egg.tracking import Tracker
 from egg.utils import reserve_gpu_memory
 
 
@@ -15,6 +16,8 @@ class ScriptArgs:
     model: str = "Qwen/Qwen3.5-4B"
     eval_size: int = 64
     display_reserve_gb: float = 2.0  # the GPU also drives the desktop; filling VRAM crashes the compositor
+    run_name: str | None = None  # directory under log_dir; defaults to a timestamp
+    log_dir: str = "runs"
 
 
 def main():
@@ -27,7 +30,9 @@ def main():
     train = load_gsm8k(tok, "train").shuffle(seed=config.seed)
     test = load_gsm8k(tok, "test").select(range(script.eval_size))
 
-    EggrollTrainer(model, tok, [numeric_match], config, train, test).train()
+    with Tracker(script.log_dir, script.run_name, [script, config], ["train_reward", "test_reward"]) as tracker:
+        print(f"logging to {tracker.dir}", flush=True)
+        EggrollTrainer(model, tok, [numeric_match], config, train, test, tracker=tracker).train()
 
 
 if __name__ == "__main__":

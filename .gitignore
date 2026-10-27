@@ -8,3 +8,6 @@ __pycache__
 # User Settings
 .vscode/
 .idea/
+
+# Experiment runs (egg.tracking)
+runs/

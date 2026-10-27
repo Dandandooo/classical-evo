@@ -39,3 +39,17 @@ Code lives in `src/egg/`; entry points live in `scripts/`.
 Run (Nix, ROCm): `nix develop -c python scripts/train_gsm8k.py --population 32 --steps 200`
 
 Run (uv): `uv sync && uv run scripts/train_gsm8k.py`. Plain PyPI `torch` is the CUDA build; ROCm users need the PyTorch ROCm index.
+
+### Tracking experiments
+
+Every run gets its own directory, `runs/<run_name>/` (default name: a timestamp), containing `config.json` (all hyperparameters plus the git commit and whether the tree was dirty), `metrics.jsonl`, and TensorBoard event files. Everything stays local: no account, no server.
+
+```sh
+python scripts/train_gsm8k.py --run_name sigma3e-3 --sigma 3e-3
+python scripts/train_gsm8k.py --run_name sigma1e-2 --sigma 1e-2
+
+tensorboard --logdir runs                                # curves overlaid; HParams tab compares configs
+python scripts/compare_runs.py --sort best_test_reward   # terminal table of differing hparams + metrics
+```
+
+To track from your own script, use `Tracker(log_dir, name, [config, ...], ["train_reward", "test_reward"])` and pass it as `EggrollTrainer(..., tracker=tracker)`. The tracker also works as a context manager.

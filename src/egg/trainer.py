@@ -6,10 +6,11 @@ from egg.rollout import Generator
 
 class EggrollTrainer:
     """Runs ES on a preprocessed dataset: each step, N perturbed members generate for the same M prompts and are scored
-    by the reward functions (TRL-style, summed). The dataset needs `input_ids`; its other columns go to the rewards."""
+    by the reward functions (TRL-style, summed). The dataset needs `input_ids`; its other columns go to the rewards.
+    Metrics are printed and, given a `tracker` (see `egg.tracking.Tracker`), recorded for comparing runs."""
 
-    def __init__(self, model, tokenizer, reward_funcs, args, train_dataset, eval_dataset=None, es=None):
-        self.model, self.reward_funcs, self.args = model.eval(), reward_funcs, args
+    def __init__(self, model, tokenizer, reward_funcs, args, train_dataset, eval_dataset=None, es=None, tracker=None):
+        self.model, self.reward_funcs, self.args, self.tracker = model.eval(), reward_funcs, args, tracker
         self.train_dataset, self.eval_dataset = train_dataset, eval_dataset
         self.es = es if es is not None else EggrollES.from_config(model, args)
         self.generate = Generator(model, tokenizer, args.max_new_tokens)
@@ -40,5 +41,7 @@ class EggrollTrainer:
         rewards = [self.rewards(b) for b in self.eval_dataset.iter(batch_size=self.args.eval_batch_size)]
         return torch.cat(rewards).mean().item()
 
-    def log(self, step, **metrics):  # override to send metrics elsewhere
+    def log(self, step, **metrics):
         print(f"step {step} " + " ".join(f"{k} {v:.3f}" for k, v in metrics.items()), flush=True)
+        if self.tracker is not None:
+            self.tracker.log(step, **metrics)

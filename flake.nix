@@ -7,7 +7,7 @@
       python = pkgs.python3.override { packageOverrides = self: super: { torch = super.torch.override { rocmSupport = true; cudaSupport = false; triton = self.triton-no-cuda; }; }; };
     in {
       devShells.x86_64-linux.default = pkgs.mkShell {
-        packages = [ (python.withPackages (ps: with ps; [ torch transformers datasets ])) ];
+        packages = [ (python.withPackages (ps: with ps; [ torch transformers datasets tensorboard ])) ];
         shellHook = ''export PYTHONPATH="$PWD/src''${PYTHONPATH:+:$PYTHONPATH}"'';
       };
     };
