@@ -31,6 +31,10 @@ Code lives in `src/egg/`; entry points live in `scripts/`.
 - `egg/es/`: the EGGROLL algorithm, split into swappable stages composed by `EggrollES`:
   `noise.py` (sample low-rank perturbations), `perturb.py` (apply them via forward hooks),
   `fitness.py` (per-prompt rewards `[N, M]` → member weights `[N]`), `update.py` (member weights → parameter update).
+  Mutation momentum (off by default): `momentum.py` (`--carry k --carry_gain α`) moves the k strongest antithetic pairs
+  into the next generation in place of fresh samples, scaled up by 1 + α|fitness gap|. With `--carry_compound True` a pair
+  that wins again multiplies its previous gain instead, growing up to `--carry_max_gain` while it keeps winning.
+  `scripts/sweep_carry.sh` compares the variants against plain EGGROLL; tests run with `python -m unittest discover -s tests`.
 - `egg/trainer.py`: `EggrollTrainer`, the rollout → reward → ES step loop. Pass a custom `es=EggrollES(...)` to swap components.
 - `egg/data/`: dataset loaders that return fully preprocessed HF datasets (`input_ids` + columns the rewards need).
 - `egg/rewards/`: TRL-style reward functions, `reward(completions, **columns) -> list[float]`.
