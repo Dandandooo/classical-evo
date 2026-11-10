@@ -13,3 +13,5 @@ class EggrollConfig:
     eval_every: int = 10
     eval_batch_size: int = 64
     seed: int = 0
+    momentum: float = 0.0  # beta, history momentum re-applies past generations' mutations decayed by beta^age; 0 is off
+    momentum_window: int = 0  # generations history momentum keeps; 0 keeps every one (memory grows without bound)

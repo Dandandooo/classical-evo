@@ -1,4 +1,5 @@
 from egg.es.fitness import ZScoreFitness
+from egg.es.history import HistoryMomentum
 from egg.es.layers import linear_layers
 from egg.es.noise import LowRankNoise
 from egg.es.perturb import LowRankPerturbation
@@ -17,11 +18,14 @@ class EggrollES:
     @classmethod
     def from_config(cls, model, config, layers=None):
         layers = layers if layers is not None else linear_layers(model)
+        update = SGDUpdate(config.lr, config.rank)
+        if config.momentum > 0:
+            update = HistoryMomentum(update, config.momentum, config.momentum_window)
         return cls(layers,
                    LowRankNoise(config.population, config.rank, config.seed),
                    LowRankPerturbation(layers, config.sigma, config.rank),
                    ZScoreFitness(),
-                   SGDUpdate(config.lr, config.rank))
+                   update)
 
     def perturb(self):
         self.current = {l: self.noise.sample(l) for l in self.layers}
