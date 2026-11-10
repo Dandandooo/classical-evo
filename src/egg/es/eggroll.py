@@ -1,4 +1,5 @@
-from egg.es.fitness import ZScoreFitness
+from egg.es.diagnostics import signal_stats
+from egg.es.fitness import FITNESS
 from egg.es.layers import linear_layers
 from egg.es.noise import LowRankNoise
 from egg.es.perturb import LowRankPerturbation
@@ -20,15 +21,17 @@ class EggrollES:
         return cls(layers,
                    LowRankNoise(config.population, config.rank, config.seed),
                    LowRankPerturbation(layers, config.sigma, config.rank),
-                   ZScoreFitness(),
-                   SGDUpdate(config.lr, config.rank))
+                   FITNESS[config.fitness](),
+                   SGDUpdate(config.lr, config.rank, config.compensate))
 
     def perturb(self):
         self.current = {l: self.noise.sample(l) for l in self.layers}
         self.perturbation.set(self.current)
 
     def step(self, rewards):
-        """rewards: [N, M] tensor, member x prompt."""
+        """rewards: [N, M] tensor, member x prompt. Returns diagnostics of the step, see `signal_stats`."""
         self.perturbation.clear()
-        self.update(self.current, self.fitness(rewards))
+        weights = self.fitness(rewards)
+        step_rel = self.update(self.current, weights)
         self.current = None
+        return {**signal_stats(rewards, weights), "step_rel": step_rel}

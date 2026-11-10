@@ -15,6 +15,9 @@ from egg.utils import reserve_gpu_memory
 class ScriptArgs:
     model: str = "Qwen/Qwen3.5-4B"
     eval_size: int = 64
+    train_size: int = 0  # train on only the first this many (shuffled) problems, cycling; 0 uses all. A small fixed set
+    # is the overfit check: the same prompts come back every train_size / prompts_per_step steps, so train_reward is
+    # comparable across steps and must rise if ES is working at all
     display_reserve_gb: float = 2.0  # the GPU also drives the desktop; filling VRAM crashes the compositor
     run_name: str | None = None  # directory under log_dir; defaults to a timestamp
     log_dir: str = "runs"
@@ -28,6 +31,8 @@ def main():
     tok = AutoTokenizer.from_pretrained(script.model)
     model = AutoModelForCausalLM.from_pretrained(script.model, dtype=torch.bfloat16).cuda()
     train = load_gsm8k(tok, "train").shuffle(seed=config.seed)
+    if script.train_size:
+        train = train.select(range(script.train_size))
     test = load_gsm8k(tok, "test").select(range(script.eval_size))
 
     with Tracker(script.log_dir, script.run_name, [script, config], ["train_reward", "test_reward"]) as tracker:

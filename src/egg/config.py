@@ -13,3 +13,5 @@ class EggrollConfig:
     eval_every: int = 10
     eval_batch_size: int = 64
     seed: int = 0
+    fitness: str = "zscore"  # zscore: standardise within the generation; pair: antithetic gaps on a running scale
+    compensate: bool = True  # carry the part of each update lost to half-precision rounding into the next one
