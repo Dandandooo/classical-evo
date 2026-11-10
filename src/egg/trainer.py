@@ -34,14 +34,14 @@ class EggrollTrainer:
                 self.log(step, test_reward=self.evaluate())
             self.es.perturb()
             rewards = self.rewards(next(batches), repeats=N).view(N, M)
-            self.es.step(rewards)
-            self.log(step, train_reward=rewards.mean().item())
+            stats = self.es.step(rewards)
+            self.log(step, train_reward=rewards.mean().item(), **stats)
 
     def evaluate(self):
         rewards = [self.rewards(b) for b in self.eval_dataset.iter(batch_size=self.args.eval_batch_size)]
         return torch.cat(rewards).mean().item()
 
     def log(self, step, **metrics):
-        print(f"step {step} " + " ".join(f"{k} {v:.3f}" for k, v in metrics.items()), flush=True)
+        print(f"step {step} " + " ".join(f"{k} {v:.3g}" for k, v in metrics.items()), flush=True)
         if self.tracker is not None:
             self.tracker.log(step, **metrics)

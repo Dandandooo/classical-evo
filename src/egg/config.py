@@ -18,3 +18,5 @@ class EggrollConfig:
     carry_compound: bool = False  # a carried pair that wins again multiplies its previous gain instead of restarting it
     carry_max_gain: float = 4.0  # cap on a carried pair's gain
     carry_scale_eval: bool = True  # gain scales the carried pair's perturbation (and so its update); False scales only its update weight
+    fitness: str = "zscore"  # zscore: standardise within the generation; pair: antithetic gaps on a running scale
+    compensate: bool = True  # carry the part of each update lost to half-precision rounding into the next one

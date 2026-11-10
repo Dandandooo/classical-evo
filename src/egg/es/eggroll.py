@@ -1,4 +1,5 @@
-from egg.es.fitness import ZScoreFitness
+from egg.es.diagnostics import signal_stats
+from egg.es.fitness import FITNESS
 from egg.es.layers import linear_layers
 from egg.es.momentum import MutationMomentum
 from egg.es.noise import LowRankNoise
@@ -23,8 +24,8 @@ class EggrollES:
         return cls(layers,
                    LowRankNoise(config.population - 2 * config.carry, config.rank, config.seed),
                    LowRankPerturbation(layers, config.sigma, config.rank),
-                   ZScoreFitness(),
-                   SGDUpdate(config.lr, config.rank),
+                   FITNESS[config.fitness](),
+                   SGDUpdate(config.lr, config.rank, config.compensate),
                    MutationMomentum(config.carry, config.carry_gain, config.carry_compound, config.carry_max_gain,
                                     config.carry_scale_eval) if config.carry > 0 else None)
 
@@ -35,10 +36,11 @@ class EggrollES:
         self.perturbation.set(self.current)
 
     def step(self, rewards):
-        """rewards: [N, M] tensor, member x prompt."""
+        """rewards: [N, M] tensor, member x prompt. Returns diagnostics of the step, see `signal_stats`."""
         self.perturbation.clear()
         weights = self.fitness(rewards)
-        self.update(self.current, weights if self.momentum is None else self.momentum.weigh(weights))
+        step_rel = self.update(self.current, weights if self.momentum is None else self.momentum.weigh(weights))
         if self.momentum is not None:
             self.momentum.observe(self.current, weights)
         self.current = None
+        return {**signal_stats(rewards, weights), "step_rel": step_rel}
