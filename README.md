@@ -30,7 +30,8 @@ Code lives in `src/egg/`; entry points live in `scripts/`.
 
 - `egg/es/`: the EGGROLL algorithm, split into swappable stages composed by `EggrollES`:
   `noise.py` (sample low-rank perturbations), `perturb.py` (apply them via forward hooks),
-  `fitness.py` (per-prompt rewards `[N, M]` → member weights `[N]`), `update.py` (member weights → parameter update).
+  `fitness.py` (per-prompt rewards `[N, M]` → member weights `[N]`; `--fitness zscore|pair`), `update.py` (member weights → parameter update; `--compensate` carries what half-precision rounding drops into the next step),
+  `diagnostics.py` (per-step signal stats logged next to `train_reward`: `flipped`, `tied`, `pairs_split`, `fit_std`, `weight_max`, `step_rel`).
   Mutation momentum (off by default): `history.py` (`--momentum β --momentum_window W`) re-applies every past generation's
   mutations decayed by β^age; `W=0` keeps all of them and runs out of memory.
 - `egg/trainer.py`: `EggrollTrainer`, the rollout → reward → ES step loop. Pass a custom `es=EggrollES(...)` to swap components.
@@ -39,6 +40,8 @@ Code lives in `src/egg/`; entry points live in `scripts/`.
 - `egg/patches/`: model-specific monkeypatches.
 
 Run (Nix, ROCm): `nix develop -c python scripts/train_gsm8k.py --population 32 --steps 200`
+
+Overfit check (is the ES step working at all?): `scripts/sweep_baseline.sh` trains on the same 8 problems every step (`--train_size 8`), where `train_reward` must climb.
 
 Run (uv): `uv sync && uv run scripts/train_gsm8k.py`. Plain PyPI `torch` is the CUDA build; ROCm users need the PyTorch ROCm index.
 

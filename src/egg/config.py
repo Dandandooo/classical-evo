@@ -15,3 +15,5 @@ class EggrollConfig:
     seed: int = 0
     momentum: float = 0.0  # beta, history momentum re-applies past generations' mutations decayed by beta^age; 0 is off
     momentum_window: int = 0  # generations history momentum keeps; 0 keeps every one (memory grows without bound)
+    fitness: str = "zscore"  # zscore: standardise within the generation; pair: antithetic gaps on a running scale
+    compensate: bool = True  # carry the part of each update lost to half-precision rounding into the next one

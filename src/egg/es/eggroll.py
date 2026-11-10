@@ -1,4 +1,5 @@
-from egg.es.fitness import ZScoreFitness
+from egg.es.diagnostics import signal_stats
+from egg.es.fitness import FITNESS
 from egg.es.history import HistoryMomentum
 from egg.es.layers import linear_layers
 from egg.es.noise import LowRankNoise
@@ -18,13 +19,13 @@ class EggrollES:
     @classmethod
     def from_config(cls, model, config, layers=None):
         layers = layers if layers is not None else linear_layers(model)
-        update = SGDUpdate(config.lr, config.rank)
+        update = SGDUpdate(config.lr, config.rank, config.compensate)
         if config.momentum > 0:
             update = HistoryMomentum(update, config.momentum, config.momentum_window)
         return cls(layers,
                    LowRankNoise(config.population, config.rank, config.seed),
                    LowRankPerturbation(layers, config.sigma, config.rank),
-                   ZScoreFitness(),
+                   FITNESS[config.fitness](),
                    update)
 
     def perturb(self):
@@ -32,7 +33,9 @@ class EggrollES:
         self.perturbation.set(self.current)
 
     def step(self, rewards):
-        """rewards: [N, M] tensor, member x prompt."""
+        """rewards: [N, M] tensor, member x prompt. Returns diagnostics of the step, see `signal_stats`."""
         self.perturbation.clear()
-        self.update(self.current, self.fitness(rewards))
+        weights = self.fitness(rewards)
+        step_rel = self.update(self.current, weights)
         self.current = None
+        return {**signal_stats(rewards, weights), "step_rel": step_rel}
