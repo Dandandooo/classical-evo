@@ -32,6 +32,7 @@ Code lives in `src/egg/`; entry points live in `scripts/`.
   `noise.py` (sample low-rank perturbations), `perturb.py` (apply them via forward hooks),
   `fitness.py` (per-prompt rewards `[N, M]` → member weights `[N]`; `--fitness zscore|pair`), `update.py` (member weights → parameter update; `--compensate` carries what half-precision rounding drops into the next step),
   `diagnostics.py` (per-step signal stats logged next to `train_reward`: `flipped`, `tied`, `pairs_split`, `fit_std`, `weight_max`, `step_rel`).
+  `subspace.py` (`--subspace r`: every layer keeps bases `U`, `V` across generations and members only sample an `r × r` core, so generations re-measure the same coordinates and `--subspace_optimizer adam` can size each step by accumulated evidence; `--subspace_refresh T` redraws the bases every `T` generations; compare with `scripts/sweep_subspace.sh`).
 - `egg/trainer.py`: `EggrollTrainer`, the rollout → reward → ES step loop. Pass a custom `es=EggrollES(...)` to swap components.
 - `egg/data/`: dataset loaders that return fully preprocessed HF datasets (`input_ids` + columns the rewards need).
 - `egg/rewards/`: TRL-style reward functions, `reward(completions, **columns) -> list[float]`.

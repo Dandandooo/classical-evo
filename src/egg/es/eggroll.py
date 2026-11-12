@@ -3,6 +3,7 @@ from egg.es.fitness import FITNESS
 from egg.es.layers import linear_layers
 from egg.es.noise import LowRankNoise
 from egg.es.perturb import LowRankPerturbation
+from egg.es.subspace import SubspaceNoise, SubspaceUpdate
 from egg.es.update import SGDUpdate
 
 
@@ -18,6 +19,12 @@ class EggrollES:
     @classmethod
     def from_config(cls, model, config, layers=None):
         layers = layers if layers is not None else linear_layers(model)
+        if config.subspace > 0:
+            noise = SubspaceNoise(config.population, config.subspace, config.seed, refresh=config.subspace_refresh)
+            return cls(layers, noise, LowRankPerturbation(layers, config.sigma, config.subspace),
+                       FITNESS[config.fitness](),
+                       SubspaceUpdate(config.lr, noise, config.subspace_optimizer, config.beta1, config.beta2,
+                                      compensate=config.compensate))
         return cls(layers,
                    LowRankNoise(config.population, config.rank, config.seed),
                    LowRankPerturbation(layers, config.sigma, config.rank),
