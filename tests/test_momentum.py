@@ -100,6 +100,16 @@ class MutationMomentumTest(unittest.TestCase):
         torch.testing.assert_close(self.generation(m, 2)[self.layer][0][H - K], base)
 
 
+class RetestStatsTest(MutationMomentumTest):
+    def test_reports_how_kept_pairs_did_again(self):
+        m = MutationMomentum(K, 0.0)
+        self.assertEqual(m.observe(self.generation(m, 0), pair_weights([-3.0, 2.0, 0.0, 0.0])), {})
+        stats = m.observe(self.generation(m, 1), pair_weights([0.0, 0.0, 1.0, -0.5]))  # one wins again, one flips
+        self.assertAlmostEqual(stats["selected_gap"], 2.5)
+        self.assertAlmostEqual(stats["retest_gap"], 0.25)
+        self.assertAlmostEqual(stats["retest_win"], 0.5)
+
+
 class EggrollCarryTest(unittest.TestCase):
     def test_step_keeps_population_size(self):
         torch.manual_seed(0)

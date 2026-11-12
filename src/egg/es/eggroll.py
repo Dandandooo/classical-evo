@@ -40,7 +40,6 @@ class EggrollES:
         self.perturbation.clear()
         weights = self.fitness(rewards)
         step_rel = self.update(self.current, weights if self.momentum is None else self.momentum.weigh(weights))
-        if self.momentum is not None:
-            self.momentum.observe(self.current, weights)
+        retest = self.momentum.observe(self.current, weights) if self.momentum is not None else {}
         self.current = None
-        return {**signal_stats(rewards, weights), "step_rel": step_rel}
+        return {**signal_stats(rewards, weights), "step_rel": step_rel, **retest}
