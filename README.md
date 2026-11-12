@@ -33,7 +33,7 @@ Code lives in `src/egg/`; entry points live in `scripts/`.
   `fitness.py` (per-prompt rewards `[N, M]` → member weights `[N]`; `--fitness zscore|pair`), `update.py` (member weights → parameter update; `--compensate` carries what half-precision rounding drops into the next step),
   `diagnostics.py` (per-step signal stats logged next to `train_reward`: `flipped`, `tied`, `pairs_split`, `fit_std`, `weight_max`, `step_rel`).
   Mutation momentum (off by default): `history.py` (`--momentum β --momentum_window W`) re-applies every past generation's
-  mutations decayed by β^age; `W=0` keeps all of them and runs out of memory.
+  mutations decayed by β^age; `W=0` keeps all of them and runs out of memory. Weights are normalised so lr keeps its meaning (`--momentum_normalize False` restores the old behaviour, which also multiplies lr by 1 + β + … + β^(W-1)).
 - `egg/trainer.py`: `EggrollTrainer`, the rollout → reward → ES step loop. Pass a custom `es=EggrollES(...)` to swap components.
 - `egg/data/`: dataset loaders that return fully preprocessed HF datasets (`input_ids` + columns the rewards need).
 - `egg/rewards/`: TRL-style reward functions, `reward(completions, **columns) -> list[float]`.

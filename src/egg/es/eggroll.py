@@ -21,7 +21,7 @@ class EggrollES:
         layers = layers if layers is not None else linear_layers(model)
         update = SGDUpdate(config.lr, config.rank, config.compensate)
         if config.momentum > 0:
-            update = HistoryMomentum(update, config.momentum, config.momentum_window)
+            update = HistoryMomentum(update, config.momentum, config.momentum_window, config.momentum_normalize)
         return cls(layers,
                    LowRankNoise(config.population, config.rank, config.seed),
                    LowRankPerturbation(layers, config.sigma, config.rank),
