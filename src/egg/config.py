@@ -15,3 +15,5 @@ class EggrollConfig:
     seed: int = 0
     fitness: str = "zscore"  # zscore: standardise within the generation; pair: antithetic gaps on a running scale
     compensate: bool = True  # carry the part of each update lost to half-precision rounding into the next one
+    guide: int = 0  # past update directions mixed into every perturbation (see MomentumGuide); 0 is plain EGGROLL
+    guide_alpha: float = 0.5  # share of a perturbation's variance spent on those directions

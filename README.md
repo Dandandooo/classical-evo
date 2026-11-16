@@ -32,6 +32,7 @@ Code lives in `src/egg/`; entry points live in `scripts/`.
   `noise.py` (sample low-rank perturbations), `perturb.py` (apply them via forward hooks),
   `fitness.py` (per-prompt rewards `[N, M]` → member weights `[N]`; `--fitness zscore|pair`), `update.py` (member weights → parameter update; `--compensate` carries what half-precision rounding drops into the next step),
   `diagnostics.py` (per-step signal stats logged next to `train_reward`: `flipped`, `tied`, `pairs_split`, `fit_std`, `weight_max`, `step_rel`).
+  Guided momentum (off by default): `guided.py` (`--guide W --guide_alpha α`) mixes the last `W` update directions into every member's perturbation, spending the share `α` of its variance on them, so each generation measures on its own prompts how much each past update is still worth and re-applies it by that: pushed again if it still pays, taken back if it overshot. Logged every step: `guide_z` (slope along the newest direction, standard normal if it is no better than a random one), `guide_z_mean`, `guide_rel`. Compare with `scripts/sweep_guide.sh`; tests run with `python -m unittest discover -s tests`.
 - `egg/trainer.py`: `EggrollTrainer`, the rollout → reward → ES step loop. Pass a custom `es=EggrollES(...)` to swap components.
 - `egg/data/`: dataset loaders that return fully preprocessed HF datasets (`input_ids` + columns the rewards need).
 - `egg/rewards/`: TRL-style reward functions, `reward(completions, **columns) -> list[float]`.
