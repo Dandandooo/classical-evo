@@ -34,4 +34,5 @@ class EggrollES:
         weights = self.fitness(rewards)
         step_rel = self.update(self.current, weights)
         self.current = None
-        return {**signal_stats(rewards, weights), "step_rel": step_rel}
+        extra = self.fitness.stats() if hasattr(self.fitness, "stats") else {}
+        return {**signal_stats(rewards, weights), "step_rel": step_rel, **extra}
