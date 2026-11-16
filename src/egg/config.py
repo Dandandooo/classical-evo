@@ -15,3 +15,8 @@ class EggrollConfig:
     seed: int = 0
     fitness: str = "zscore"  # zscore: standardise within the generation; pair: antithetic gaps on a running scale
     compensate: bool = True  # carry the part of each update lost to half-precision rounding into the next one
+    gate: int = 0  # generations in the gated velocity (see VelocityGate); 0 is plain EGGROLL. Takes 2 members for a probe pair
+    gate_beta: float = 0.9  # the velocity re-applies past generations decayed by beta^age
+    gate_rate: float = 0.1  # rate of the running mean of the probe gap that makes up the velocity's trust
+    gate_gain: float = 1.0  # momentum coefficient is clamp(gain * trust, floor, 1) * beta
+    gate_floor: float = -1.0  # lowest coefficient; below 0 lets a losing velocity take back part of recent steps, 0 only ever adds

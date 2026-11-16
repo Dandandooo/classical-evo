@@ -32,6 +32,7 @@ Code lives in `src/egg/`; entry points live in `scripts/`.
   `noise.py` (sample low-rank perturbations), `perturb.py` (apply them via forward hooks),
   `fitness.py` (per-prompt rewards `[N, M]` → member weights `[N]`; `--fitness zscore|pair`), `update.py` (member weights → parameter update; `--compensate` carries what half-precision rounding drops into the next step),
   `diagnostics.py` (per-step signal stats logged next to `train_reward`: `flipped`, `tied`, `pairs_split`, `fit_std`, `weight_max`, `step_rel`).
+  Gated momentum (off by default): `gate.py` (`--gate W --gate_beta β`) keeps the heavy-ball velocity of the last `W` generations but applies it only as far as it has earned: 2 of the N members become a probe pair at the weights ± the velocity, scored on the current (unseen) prompts, and a running mean of their gap sets the momentum coefficient between `--gate_floor` and β. Logged every step: `vel_gap`, `vel_trust`, `vel_gamma`, `vel_rel`. Compare with `scripts/sweep_gate.sh`; tests run with `python -m unittest discover -s tests`.
 - `egg/trainer.py`: `EggrollTrainer`, the rollout → reward → ES step loop. Pass a custom `es=EggrollES(...)` to swap components.
 - `egg/data/`: dataset loaders that return fully preprocessed HF datasets (`input_ids` + columns the rewards need).
 - `egg/rewards/`: TRL-style reward functions, `reward(completions, **columns) -> list[float]`.
