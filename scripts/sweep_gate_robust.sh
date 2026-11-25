@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Robustness sweep for gated momentum: plain EGGROLL against VelocityGate across seeds (seed also changes the prompt
+# order), learning rates and gate hyperparameters. Every gated run spends 2 of its 32 members on the probe pair, so the
+# budget matches the baseline exactly. One run at a time: a population-32 step needs 13-20 GB and two concurrent runs
+# were measured to give only ~10% more throughput than running them back to back.
+# Runs land in runs/robust_<name>; a run whose metrics already reach the last step is skipped, so the sweep resumes.
+# Usage: scripts/sweep_gate_robust.sh [name ...]   (no names runs all, in the order below)
+set -u
+cd "$(dirname "$0")/.."
+STEPS=41
+COMMON=(--model Qwen/Qwen3.5-2B --population 32 --prompts_per_step 8 --steps $STEPS --eval_every 20 --eval_size 512)
+ORDER=(base w8 base_s1 w8_s1 base_s2 w8_s2 w8_add w8_forced base_lr1e-3 w8_lr1e-3 w4 w16 w8_b0.8 w8_b0.95 w8_rate0.3
+       base_lr1e-3_s1 w8_lr1e-3_s1 base_lr1e-3_s2 w8_lr1e-3_s2)
+declare -A VARIANTS=(
+  [base]="--lr 3e-4"
+  [w8]="--lr 3e-4 --gate 8"
+  [base_s1]="--lr 3e-4 --seed 1"
+  [w8_s1]="--lr 3e-4 --gate 8 --seed 1"
+  [base_s2]="--lr 3e-4 --seed 2"
+  [w8_s2]="--lr 3e-4 --gate 8 --seed 2"
+  [w8_add]="--lr 3e-4 --gate 8 --gate_floor 0"
+  [w8_forced]="--lr 3e-4 --gate 8 --gate_gain 1e9 --gate_floor 1"
+  [base_lr1e-3]="--lr 1e-3"
+  [w8_lr1e-3]="--lr 1e-3 --gate 8"
+  [base_lr1e-3_s1]="--lr 1e-3 --seed 1"
+  [w8_lr1e-3_s1]="--lr 1e-3 --gate 8 --seed 1"
+  [base_lr1e-3_s2]="--lr 1e-3 --seed 2"
+  [w8_lr1e-3_s2]="--lr 1e-3 --gate 8 --seed 2"
+  [w4]="--lr 3e-4 --gate 4"
+  [w16]="--lr 3e-4 --gate 16"
+  [w8_b0.8]="--lr 3e-4 --gate 8 --gate_beta 0.8"
+  [w8_b0.95]="--lr 3e-4 --gate 8 --gate_beta 0.95"
+  [w8_rate0.3]="--lr 3e-4 --gate 8 --gate_rate 0.3"
+)
+names=("$@")
+[ ${#names[@]} -eq 0 ] && names=("${ORDER[@]}")
+mkdir -p runs
+for name in "${names[@]}"; do
+  run="robust_$name"
+  if grep -q "\"step\": $((STEPS - 1)), .*train_reward" "runs/$run/metrics.jsonl" 2>/dev/null; then
+    echo "### $name already done"; continue
+  fi
+  rm -rf "runs/$run"
+  echo "### $name start $(date +%T)"
+  # shellcheck disable=SC2086
+  nix develop -c python scripts/train_gsm8k.py "${COMMON[@]}" --run_name "$run" ${VARIANTS[$name]} > "runs/$run.log" 2>&1
+  echo "### $name exit $? $(date +%T)"
+  grep test_reward "runs/$run.log"
+done
+echo "### sweep done $(date +%T)"
