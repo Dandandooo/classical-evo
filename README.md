@@ -30,7 +30,8 @@ Code lives in `src/egg/`; entry points live in `scripts/`.
 
 - `egg/es/`: the EGGROLL algorithm, split into swappable stages composed by `EggrollES`:
   `noise.py` (sample low-rank perturbations), `perturb.py` (apply them via forward hooks),
-  `fitness.py` (per-prompt rewards `[N, M]` → member weights `[N]`), `update.py` (member weights → parameter update).
+  `fitness.py` (per-prompt rewards `[N, M]` → member weights `[N]`), `update.py` (member weights → parameter update),
+  `stepsize.py` (optional: adapts the learning rate between steps).
 - `egg/trainer.py`: `EggrollTrainer`, the rollout → reward → ES step loop. Pass a custom `es=EggrollES(...)` to swap components.
 - `egg/data/`: dataset loaders that return fully preprocessed HF datasets (`input_ids` + columns the rewards need).
 - `egg/rewards/`: TRL-style reward functions, `reward(completions, **columns) -> list[float]`.
@@ -39,6 +40,15 @@ Code lives in `src/egg/`; entry points live in `scripts/`.
 Run (Nix, ROCm): `nix develop -c python scripts/train_gsm8k.py --population 32 --steps 200`
 
 Run (uv): `uv sync && uv run scripts/train_gsm8k.py`. Plain PyPI `torch` is the CUDA build; ROCm users need the PyTorch ROCm index.
+
+### Step-size adaptation
+
+`--tpa` turns on two-point adaptation of the learning rate (`egg/es/stepsize.py`). Two of the N population slots become
+a probe pair at the current weights ± the direction of the previous update, scaled to the size of an ordinary
+perturbation. When the forward probe outranks the backward one the last step was too short and `lr` grows; when it ranks
+lower the step overshot and `lr` shrinks. The probes do not take part in the update, so a `--tpa` run searches with N − 2
+members. `lr` and the smoothed probe signal (`tpa_signal`) are logged every step. Knobs: `--tpa_scale`,
+`--tpa_smoothing`, `--tpa_damping`, `--tpa_max_factor`.
 
 ### Tracking experiments
 
