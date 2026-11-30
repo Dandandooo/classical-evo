@@ -11,3 +11,6 @@ __pycache__
 
 # Experiment runs (egg.tracking)
 runs/
+
+# Claude Code worktrees (each is its own checkout)
+.claude/worktrees/

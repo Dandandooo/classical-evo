@@ -30,7 +30,11 @@ Code lives in `src/egg/`; entry points live in `scripts/`.
 
 - `egg/es/`: the EGGROLL algorithm, split into swappable stages composed by `EggrollES`:
   `noise.py` (sample low-rank perturbations), `perturb.py` (apply them via forward hooks),
-  `fitness.py` (per-prompt rewards `[N, M]` → member weights `[N]`), `update.py` (member weights → parameter update).
+  `fitness.py` (per-prompt rewards `[N, M]` → member weights `[N]`; `--fitness zscore|rank|gap_rank`), `update.py` (member weights → parameter update).
+  `--pair_prompts True` gives each antithetic pair its own `M` prompts instead of sharing `M` across the population, at the same generation cost.
+  Mutation momentum has one module per approach tried, each off by default:
+  `history.py` (`--momentum β --momentum_window W`: re-apply every past generation's mutations decayed by β^age; `W=0` keeps all of them and runs out of memory)
+  and `momentum.py` (`--carry k --carry_gain α`: move the k strongest antithetic pairs into the next generation in place of fresh samples).
 - `egg/trainer.py`: `EggrollTrainer`, the rollout → reward → ES step loop. Pass a custom `es=EggrollES(...)` to swap components.
 - `egg/data/`: dataset loaders that return fully preprocessed HF datasets (`input_ids` + columns the rewards need).
 - `egg/rewards/`: TRL-style reward functions, `reward(completions, **columns) -> list[float]`.
