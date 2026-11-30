@@ -61,12 +61,39 @@ worse on new problems.
 At lr 1e-3 plain EGGROLL overshoots: test falls from 0.664 to 0.630. The gate settles on `γ ≈ −0.18` every time,
 takes back part of each recent step, and ends above the start (paired t-test over seeds, p ≈ 0.02).
 
+**Learning-rate grid, three seeds each.** Test reward at step 40 (untrained model 0.664), mean train reward over all
+steps, and the gate's mean `γ`:
+
+| lr | 1e-4 | 2e-4 | 3e-4 | 5e-4 | 7e-4 | 1e-3 | 1.5e-3 | 2e-3 | 3e-3 |
+|---|---|---|---|---|---|---|---|---|---|
+| Plain test | 0.671 | 0.678 | 0.682 | 0.675 | 0.669 | 0.630 | 0.486 | 0.245 | 0.008 |
+| Gated test | 0.679 | 0.691 | 0.689 | 0.680 | 0.651 | 0.688 | 0.557 | 0.284 | 0.017 |
+| Δ test | +0.008 | +0.012 | +0.008 | +0.005 | −0.018 | +0.058 | +0.071 | +0.038 | +0.008 |
+| Δ train | +0.003 | −0.001 | +0.001 | 0.000 | +0.012 | +0.027 | +0.067 | +0.053 | +0.046 |
+| Gated `γ` | +0.12 | +0.10 | ≈0 | −0.06 | −0.16 | −0.18 | −0.25 | −0.31 | −0.28 |
+
+- Where plain EGGROLL's step overshoots (lr 1e-3 to 2e-3), gated has the higher train reward on all 9 seed pairs and
+  the higher test reward on 7 of 9.
+- Elsewhere the difference is within noise. The 7e-4 test dip is not matched by train reward (+0.012), so it is most
+  likely evaluation noise, but it means the usable range does not have a clean edge.
+- `γ` follows the step size: positive (real momentum) at 1e-4 to 2e-4, negative from 7e-4 up.
+- At 2e-3 and above both collapse. The gate only takes back the velocity, never the current step, and `γ` levels off
+  near −0.3.
+
+**Floor 0 at lr 1e-3 (cannot take steps back): test 0.631**, the same as plain EGGROLL (0.630). The gain comes from
+the negative `γ`.
+
+`runs/report.html` (from `scripts/report_runs.py`) charts all of this: test and train reward by learning rate, the
+per-seed gain, and curves for any chosen set of runs.
+
 ## Verdict
 
 - The gate is an automatic brake on the learning rate, not an accelerator. Its only win comes from a negative `γ`.
 - It does not improve sample efficiency over a tuned baseline: gated at lr 1e-3 (test 0.683 at step 20, 0.688 at step
   40, train 0.625) is level with plain EGGROLL at lr 3e-4 (0.678, 0.682, 0.638).
-- What it buys is robustness: the learning rate matters less, because the gate stops an overshooting run from
-  degrading.
+- What it buys is robustness where the learning rate is too high (1e-3 to 2e-3), not a wider range in general: past
+  2e-3 it collapses with plain EGGROLL.
+- The same probe drives two-point step-size adaptation (TPA, `stepsize.py` on `claude/momentum-mean-shift-bias-8cd67b`),
+  which acts on the learning rate instead of the velocity. The two have not yet been run in the same setup.
 - As with carried pairs, the velocity says nothing about fresh problems at 8 per step. The remaining lever is more
   problems per step, which needs each step's generations split into chunks to fit in 24 GB.

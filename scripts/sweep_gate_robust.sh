@@ -32,6 +32,28 @@ declare -A VARIANTS=(
   [w8_b0.95]="--lr 3e-4 --gate 8 --gate_beta 0.95"
   [w8_rate0.3]="--lr 3e-4 --gate 8 --gate_rate 0.3"
 )
+# Learning-rate grid: how the gate's effect grows as plain EGGROLL overshoots more. Seed-major, so every learning rate
+# has one seed early on. Then the gate at lr 1e-3 without its ability to take steps back (floor 0).
+for seed in 0 1 2; do
+  sfx=$([ $seed -eq 0 ] && echo "" || echo "_s$seed")
+  for lr in 5e-4 2e-3 3e-3; do
+    VARIANTS[base_lr$lr$sfx]="--lr $lr --seed $seed"
+    VARIANTS[w8_lr$lr$sfx]="--lr $lr --gate 8 --seed $seed"
+    ORDER+=("base_lr$lr$sfx" "w8_lr$lr$sfx")
+  done
+done
+VARIANTS[w8_add_lr1e-3]="--lr 1e-3 --gate 8 --gate_floor 0"
+ORDER+=(w8_add_lr1e-3)
+# Second grid: below the tuned rate (1e-4, 2e-4), and the two transitions (7e-4 where the gate starts to matter,
+# 1.5e-3 where both start to collapse).
+for seed in 0 1 2; do
+  sfx=$([ $seed -eq 0 ] && echo "" || echo "_s$seed")
+  for lr in 1e-4 2e-4 7e-4 1.5e-3; do
+    VARIANTS[base_lr$lr$sfx]="--lr $lr --seed $seed"
+    VARIANTS[w8_lr$lr$sfx]="--lr $lr --gate 8 --seed $seed"
+    ORDER+=("base_lr$lr$sfx" "w8_lr$lr$sfx")
+  done
+done
 names=("$@")
 [ ${#names[@]} -eq 0 ] && names=("${ORDER[@]}")
 mkdir -p runs
