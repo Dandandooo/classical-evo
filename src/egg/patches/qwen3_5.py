@@ -21,5 +21,19 @@ def recurrent_gated_delta_rule(query, key, value, g, beta, initial_state=None, o
     return out.transpose(1, 2).contiguous().to(dtype), S if output_final_state else None
 
 
+# The reference prefill kernel holds about a dozen [batch, heads, chunks, 64, ...] fp32 temporaries at once, which for a
+# whole population is the peak of the rollout and OOMs on long prompts. Rows are independent, so run a slice at a time.
+reference_chunk_kernel = modeling_qwen3_5.torch_chunk_gated_delta_rule
+
+
+def chunk_gated_delta_rule(query, key, value, g, beta, initial_state=None, rows=16, **kwargs):
+    parts = [reference_chunk_kernel(query[i:i + rows], key[i:i + rows], value[i:i + rows], g=g[i:i + rows], beta=beta[i:i + rows],
+                                    initial_state=None if initial_state is None else initial_state[i:i + rows], **kwargs)
+             for i in range(0, len(query), rows)]
+    out, state = zip(*parts)
+    return torch.cat(out), None if state[0] is None else torch.cat(state)
+
+
 def apply():
     modeling_qwen3_5.torch_recurrent_gated_delta_rule = recurrent_gated_delta_rule
+    modeling_qwen3_5.torch_chunk_gated_delta_rule = chunk_gated_delta_rule
