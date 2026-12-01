@@ -1,0 +1,135 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning Rate Slide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&display=swap">
+<style>
+/* Two charts stacked in a narrow column, sized to be screenshotted onto the right half of a 16:9 slide. */
+:root {
+  --page: #ffffff; --ink: #0b0b0b; --ink-2: #3f3e3b; --muted: #6b6a65; --grid: #e6e5df; --axis: #b9b8ad;
+  --plain: #eb6834; --gated: #2a78d6; --tpa: #1baf7a;
+  --font: "Lexend", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --page: #0d0d0d; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #9a9892; --grid: #2c2c2a; --axis: #45453f;
+  --plain: #d95926; --gated: #3987e5; --tpa: #199e70; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --page: #0d0d0d; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #9a9892; --grid: #2c2c2a; --axis: #45453f;
+  --plain: #d95926; --gated: #3987e5; --tpa: #199e70; color-scheme: dark; }
+body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--font); font-size: 22px; line-height: 1.4; }
+.wrap { max-width: 760px; margin: 0 auto; padding: 20px 16px; display: grid; gap: 28px; }
+.fig { display: grid; gap: 8px; min-width: 0; }
+h2 { font-size: 1.2rem; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+p { margin: 0; color: var(--ink-2); font-size: 0.92rem; }
+.chart { position: relative; height: 360px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 0.85em; color: var(--ink-2); }
+.legend i { display: inline-block; width: 22px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 7px; }
+.legend i.dash { border-top-style: dashed; }
+.legend i.dot { border-top-width: 2px; border-top-style: dotted; }
+</style>
+
+<div class="wrap">
+  <section class="fig">
+    <h2>Test reward after training, by learning rate</h2>
+    <div class="chart"><canvas id="c-lr" aria-label="Final test reward by learning rate"></canvas></div>
+    <div class="legend" id="lg-lr"></div>
+  </section>
+  <section class="fig">
+    <h2 id="h-effect">Gain over plain EGGROLL</h2>
+    <div class="chart"><canvas id="c-effect" aria-label="Gated minus plain test reward by learning rate"></canvas></div>
+    <div class="legend" id="lg-effect"></div>
+  </section>
+</div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent);
+const RUN = Object.fromEntries(D.runs.map(r => [r.name, r]));
+const GROUP = Object.fromEntries(D.groups.map(g => [g.key, g]));
+const EVAL_STEPS = [...new Set(D.runs.flatMap(r => r.test.map(t => t[0])))].sort((a, b) => a - b);
+const LAST = EVAL_STEPS[EVAL_STEPS.length - 1];
+const mean = xs => xs.reduce((a, b) => a + b, 0) / xs.length;
+const fmt = x => x.toFixed(3);
+const sfmt = x => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(3);
+const testAt = (r, s) => { const t = r.test.find(t => t[0] === s); return t ? t[1] : NaN; };
+const runsOf = g => g.runs.map(n => RUN[n]).filter(r => r.done);
+const lrName = lr => lr.toExponential().replace("+", "");
+
+// The grid's settings only: plain, and gated W = 8 with every other gate option at its default.
+const h = g => g.hparams;
+const isGated = g => g.method === "gated" && (h(g).gate ?? 8) === 8 && (h(g).gate_beta ?? 0.9) === 0.9
+  && (h(g).gate_rate ?? 0.1) === 0.1 && (h(g).gate_floor ?? -1) === -1 && (h(g).gate_gain ?? 1) === 1;
+const isTpa = g => g.method === "tpa" && h(g).tpa_damping === 4;  // the grid's TPA setting
+const KIND = { plain: g => g.method === "plain", gated: isGated, tpa: isTpa };
+// Which methods this figure shows, set by report_runs.py --show (gated, tpa or both).
+const SHOW = { gated: ["gated"], tpa: ["tpa"], both: ["gated", "tpa"] }["__SHOW__"] ?? ["gated"];
+const METHOD = { gated: ["Gated momentum", "--gated", 1.0], tpa: ["TPA", "--tpa", 1.03] };
+const rows = (kind, f) => D.groups.filter(KIND[kind]).map(g => ({ lr: g.lr,
+  vals: runsOf(g).map(r => [r.seed, f(r)]).filter(p => Number.isFinite(p[1])) })).filter(r => r.vals.length).sort((a, b) => a.lr - b.lr);
+function gains(kind, f) {
+  return D.groups.filter(KIND[kind]).filter(g => g.baseline && GROUP[g.baseline]).map(g => {
+    const bs = Object.fromEntries(runsOf(GROUP[g.baseline]).map(r => [r.seed, r]));
+    return { lr: g.lr, vals: runsOf(g).filter(r => bs[r.seed]).map(r => [r.seed, f(r) - f(bs[r.seed])]).filter(p => Number.isFinite(p[1])) };
+  }).filter(r => r.vals.length).sort((a, b) => a.lr - b.lr);
+}
+const LRS = [...new Set(SHOW.flatMap(k => rows(k, r => 0)).map(r => r.lr))].sort((a, b) => a - b);
+const START = mean(D.runs.map(r => testAt(r, 0)).filter(Number.isFinite));
+
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function alpha(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+const FONT = () => ({ family: css("--font"), size: 19 });
+
+function sets(label, rs, c, dashed, k) {
+  return [
+    { type: "scatter", label, data: rs.flatMap(r => r.vals.map(([s, y]) => ({ x: r.lr * k, y, seed: s, lr: r.lr }))),
+      backgroundColor: alpha(c, 0.45), borderColor: css("--page"), borderWidth: 1.5, pointRadius: 5, pointHoverRadius: 7 },
+    { type: "line", label, data: rs.map(r => ({ x: r.lr * k, y: mean(r.vals.map(p => p[1])), lr: r.lr, n: r.vals.length })),
+      borderColor: c, backgroundColor: c, borderWidth: 3, borderDash: dashed ? [7, 5] : [], pointRadius: 5.5,
+      pointBorderColor: css("--page"), pointBorderWidth: 2, tension: 0 },
+  ];
+}
+function opts(yTitle, zero, fmtY) {
+  const grid = css("--grid"), axis = css("--axis"), muted = css("--muted");
+  return {
+    responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+    interaction: { mode: "nearest", intersect: true },
+    plugins: { legend: { display: false }, tooltip: { titleFont: FONT(), bodyFont: FONT(),
+      callbacks: { title: i => "lr " + lrName(i[0].raw.lr),
+        label: c => c.raw.seed !== undefined ? `${c.dataset.label}, seed ${c.raw.seed}: ${fmtY(c.parsed.y)}` : `${c.dataset.label}, mean of ${c.raw.n}: ${fmtY(c.parsed.y)}` } } },
+    scales: {
+      x: { type: "logarithmic", min: LRS[0] / 1.35, max: LRS[LRS.length - 1] * 1.35, border: { color: axis }, grid: { color: grid },
+        title: { display: true, text: "learning rate (log scale)", color: muted, font: FONT() },
+        afterBuildTicks: ax => { ax.ticks = LRS.map(v => ({ value: v })); },
+        ticks: { color: muted, font: { ...FONT(), size: 17 }, autoSkip: false, minRotation: LRS.length > 6 ? 40 : 0, maxRotation: LRS.length > 6 ? 40 : 0, callback: v => lrName(v) } },
+      y: { border: { color: axis }, title: { display: true, text: yTitle, color: muted, font: FONT() },
+        grid: { color: c => zero && c.tick.value === 0 ? axis : grid, lineWidth: c => zero && c.tick.value === 0 ? 2 : 1 },
+        ticks: { color: muted, font: { ...FONT(), size: 17 }, callback: v => zero ? sfmt(v).replace(/0+$/, "").replace(/\.$/, "") : +v.toFixed(2) } },
+    },
+  };
+}
+
+let charts = {};
+function draw(id, datasets, o) { charts[id]?.destroy(); charts[id] = new Chart(document.getElementById(id), { type: "line", data: { datasets }, options: o }); }
+function render() {
+  const last = r => testAt(r, LAST), plain = css("--plain");
+  const inLrs = rs => rs.filter(r => LRS.includes(r.lr));
+  const ds = [...sets("Plain EGGROLL", inLrs(rows("plain", last)), plain, true, 0.97),
+    ...SHOW.flatMap(k => sets(METHOD[k][0], rows(k, last), css(METHOD[k][1]), false, METHOD[k][2])),
+    { type: "line", label: "Untrained model", data: [{ x: LRS[0] / 1.35, y: START }, { x: LRS[LRS.length - 1] * 1.35, y: START }],
+      borderColor: css("--muted"), borderWidth: 1.5, borderDash: [2, 4], pointRadius: 0, pointHitRadius: 0 }];
+  draw("c-lr", ds, opts(`test reward at step ${LAST}`, false, fmt));
+  document.getElementById("lg-lr").innerHTML =
+    `<span><i class="dash" style="border-top-color:${plain}"></i>Plain EGGROLL</span>`
+    + SHOW.map(k => `<span><i style="border-top-color:var(${METHOD[k][1]})"></i>${METHOD[k][0]}</span>`).join("")
+    + `<span><i class="dot" style="border-top-color:var(--muted)"></i>Untrained (${fmt(START)})</span>`;
+  document.getElementById("h-effect").textContent = SHOW.length > 1 ? "Gain over plain EGGROLL" : `Gain of ${METHOD[SHOW[0]][0]} over plain EGGROLL`;
+  document.getElementById("lg-effect").innerHTML = SHOW.length > 1
+    ? SHOW.map(k => `<span><i style="border-top-color:var(${METHOD[k][1]})"></i>${METHOD[k][0]} − plain</span>`).join("") : "";
+  draw("c-effect", SHOW.flatMap(k => sets(`${METHOD[k][0]} − plain`, gains(k, last), css(METHOD[k][1]), false, SHOW.length > 1 ? METHOD[k][2] : 1)),
+    opts("Δ test reward", true, sfmt));
+}
+render(); document.fonts.ready.then(render);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+</script>

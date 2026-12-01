@@ -54,6 +54,22 @@ for seed in 0 1 2; do
     ORDER+=("base_lr$lr$sfx" "w8_lr$lr$sfx")
   done
 done
+# TPA (two-point step-size adaptation) through the same grid, seed-major. Damping 4 instead of the default 16, which
+# was set for 200-step runs: at 16 the lr can barely move in 41 steps. 3e-3 and a damping-16 check at 1e-3 come last.
+for seed in 0 1 2; do
+  sfx=$([ $seed -eq 0 ] && echo "" || echo "_s$seed")
+  for lr in 3e-4 1e-3 1.5e-3 2e-3; do
+    VARIANTS[tpa_lr$lr$sfx]="--lr $lr --tpa True --tpa_damping 4 --seed $seed"
+    ORDER+=("tpa_lr$lr$sfx")
+  done
+done
+for sfx in "" _s1 _s2; do
+  seed=${sfx#_s}; seed=${seed:-0}
+  VARIANTS[tpa_lr3e-3$sfx]="--lr 3e-3 --tpa True --tpa_damping 4 --seed $seed"
+  ORDER+=("tpa_lr3e-3$sfx")
+done
+VARIANTS[tpa_d16_lr1e-3]="--lr 1e-3 --tpa True --tpa_damping 16"
+ORDER+=(tpa_d16_lr1e-3)
 names=("$@")
 [ ${#names[@]} -eq 0 ] && names=("${ORDER[@]}")
 mkdir -p runs

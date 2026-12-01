@@ -20,3 +20,8 @@ class EggrollConfig:
     gate_rate: float = 0.1  # rate of the running mean of the probe gap that makes up the velocity's trust
     gate_gain: float = 1.0  # momentum coefficient is clamp(gain * trust, floor, 1) * beta
     gate_floor: float = -1.0  # lowest coefficient; below 0 lets a losing velocity take back part of recent steps, 0 only ever adds
+    tpa: bool = False  # two-point adaptation of lr (TwoPointAdaptation); takes 2 members for its probe pair, like --gate
+    tpa_scale: float = 1.0  # probe norm relative to an ordinary perturbation
+    tpa_smoothing: float = 0.3  # EMA rate of the probe signal
+    tpa_damping: float = 16.0  # lr *= exp(signal / damping) each step, signal in [-1, 1]
+    tpa_max_factor: float = 10.0  # lr stays within [lr / factor, lr * factor]

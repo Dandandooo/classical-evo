@@ -86,6 +86,40 @@ the negative `γ`.
 `runs/report.html` (from `scripts/report_runs.py`) charts all of this: test and train reward by learning rate, the
 per-seed gain, and curves for any chosen set of runs.
 
+
+## TPA in the same setup
+
+Two-point step-size adaptation (TPA, Hansen 2008) is ported to this branch as `TwoPointAdaptation` in `stepsize.py`
+(`--tpa True`). It uses the same 2 probe slots as the gate, with the probe pair at ± the direction of the previous update,
+scaled to an ordinary perturbation. If the forward probe ranks above the backward one, the lr grows; otherwise it
+shrinks: `lr *= exp(signal / damping)`, clamped to [lr₀/10, 10·lr₀]. The gate adds or takes back past velocity; TPA
+rescales every step from then on. Damping is 4 here: the original 16 was chosen for 200-step runs and barely moves the
+lr in 41 steps.
+
+Test reward at step 40, mean of 3 seeds (TPA wins / seeds against plain EGGROLL on the same seed):
+
+| lr | Plain | Gated | TPA | TPA − plain | wins | TPA lr at step 40 |
+|---|---|---|---|---|---|---|
+| 3e-4 | 0.682 | 0.689 | **0.702** | +0.020 | 3/3 | 2.3–3.2e-4 |
+| 1e-3 | 0.630 | **0.688** | 0.656 | +0.026 | 3/3 | 2.9–7.3e-4 |
+| 1.5e-3 | 0.486 | 0.557 | **0.635** | +0.149 | 3/3 | 2.2–4.7e-4 |
+| 2e-3 | 0.245 | 0.284 | **0.561** | +0.316 | 3/3 | 6.7–7.4e-4 (s0, s1) |
+
+Mean train reward over all 41 steps: 1e-3 plain 0.598, gated 0.625, TPA 0.599; 1.5e-3 plain 0.510, gated 0.577, TPA
+0.569; 2e-3 plain 0.380, gated 0.433, TPA 0.498.
+
+- TPA is never below plain EGGROLL on any seed, and its advantage grows with the learning rate. At 2e-3, where plain
+  and gated have collapsed (0.25, 0.28), TPA still holds 0.56; starting there, it halves the lr by step 20.
+- Gated wins at 1e-3 (3/3 seeds against TPA). TPA's lr moves slowly and noisily there; seed 2 still had 7e-4 at the
+  end and scored 0.623.
+- At the tuned 3e-4, TPA's +0.020 is at the edge of the ±0.02 eval noise, so it is a hint, not a result.
+- TPA can overshoot downwards: from 1.5e-3 one seed ended at 2.2e-4, below the tuned rate. Over longer runs that would
+  cost speed.
+- Still running at the time of writing (not in the table): TPA at 3e-3 × 3 seeds, and damping 16 at 1e-3.
+
+`scripts/report_runs.py --template slide_template.html --show {gated,tpa,both} --out runs/slide_<show>.html` builds a
+two-chart figure (test reward by learning rate, and gain over plain) for slides.
+
 ## Verdict
 
 - The gate is an automatic brake on the learning rate, not an accelerator. Its only win comes from a negative `γ`.
@@ -93,7 +127,7 @@ per-seed gain, and curves for any chosen set of runs.
   40, train 0.625) is level with plain EGGROLL at lr 3e-4 (0.678, 0.682, 0.638).
 - What it buys is robustness where the learning rate is too high (1e-3 to 2e-3), not a wider range in general: past
   2e-3 it collapses with plain EGGROLL.
-- The same probe drives two-point step-size adaptation (TPA, `stepsize.py` on `claude/momentum-mean-shift-bias-8cd67b`),
-  which acts on the learning rate instead of the velocity. The two have not yet been run in the same setup.
+- The same probe drives TPA, which acts on the learning rate instead of the velocity. Run in the same setup, TPA keeps
+  training useful from 3e-4 up to 2e-3 (7× the tuned rate), where gated collapses; gated is better only at 1e-3.
 - As with carried pairs, the velocity says nothing about fresh problems at 8 per step. The remaining lever is more
   problems per step, which needs each step's generations split into chunks to fit in 24 GB.

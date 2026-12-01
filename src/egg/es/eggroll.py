@@ -4,6 +4,7 @@ from egg.es.gate import VelocityGate
 from egg.es.layers import linear_layers
 from egg.es.noise import LowRankNoise
 from egg.es.perturb import LowRankPerturbation
+from egg.es.stepsize import TwoPointAdaptation
 from egg.es.update import SGDUpdate
 
 
@@ -24,6 +25,10 @@ class EggrollES:
         update = SGDUpdate(config.lr, config.rank, config.compensate)
         gate = VelocityGate(update, config.sigma, config.rank, config.gate, config.gate_beta, config.gate_rate,
                             config.gate_gain, config.gate_floor) if config.gate > 0 else None
+        if config.tpa:  # same interface and probe slots as the gate, so the two cannot be combined
+            assert gate is None, "--tpa and --gate both use the probe pair; pick one"
+            gate = TwoPointAdaptation(update, config.sigma, config.rank, config.tpa_scale, config.tpa_smoothing,
+                                      config.tpa_damping, config.tpa_max_factor)
         probes = gate.members if gate else 0
         return cls(layers,
                    LowRankNoise(config.population - probes, config.rank, config.seed),

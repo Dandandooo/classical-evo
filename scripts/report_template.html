@@ -1,4 +1,4 @@
-<title>Gated Momentum Runs</title>
+<title>Gated Momentum and TPA Runs</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -34,7 +34,7 @@ h1 { font-size: 1.6rem; font-weight: 600; margin: 0; letter-spacing: -0.01em; te
 h2 { font-size: 1rem; font-weight: 600; margin: 0; }
 .sub { color: var(--ink-2); margin: 0; max-width: 72ch; }
 .meta { color: var(--muted); font-family: var(--mono); font-size: 12px; }
-.panel { background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 16px; display: grid; gap: 10px; min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 16px; display: grid; gap: 10px; min-width: 0; align-content: start; }
 .panel p { margin: 0; color: var(--ink-2); font-size: 13px; }
 .hero { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
 .facts { display: grid; gap: 12px; align-content: start; }
@@ -75,17 +75,17 @@ tbody tr:hover td { background: var(--wash); }
 
 <div class="wrap">
   <header>
-    <h1>Gated Momentum Runs</h1>
-    <p class="sub">Plain EGGROLL against gated momentum on Qwen3.5-2B / GSM8K, 32 members, 8 fresh problems per step.
+    <h1>Gated Momentum and TPA Runs</h1>
+    <p class="sub">Plain EGGROLL, gated momentum and two-point step-size adaptation (TPA) on Qwen3.5-2B / GSM8K, 32 members, 8 fresh problems per step.
       Test reward is on the first 512 test problems (about ±0.02). Train reward is on fresh problems every step, so it
-      measures sample efficiency too. Dashed lines are plain EGGROLL; a group's thick line is the mean over its seeds.</p>
+      measures sample efficiency too. Both controllers spend 2 of the 32 members on a probe pair. Dashed lines are plain EGGROLL; a group's thick line is the mean over its seeds.</p>
     <div class="meta" id="meta"></div>
   </header>
 
   <section class="hero">
     <div class="panel">
       <h2>Test reward after training, by learning rate</h2>
-      <p>Test reward at the last evaluation for plain EGGROLL and gated momentum (W = 8, default settings). Dots are
+      <p>Test reward at the last evaluation for plain EGGROLL, gated momentum (W = 8) and TPA (damping 4). Dots are
         single seeds, lines join the means. Above the grey line the run ended better than the untrained model.</p>
       <div class="chart"><canvas id="c-lr" aria-label="Final test reward by learning rate"></canvas></div>
       <div class="legend" id="lg-lr"></div>
@@ -101,8 +101,8 @@ tbody tr:hover td { background: var(--wash); }
       <div class="legend" id="lg-lrtrain"></div>
     </div>
     <div class="panel">
-      <h2>Gate effect by learning rate</h2>
-      <p>Gated minus plain EGGROLL with the same seed. Dots are single seeds, lines join the means.</p>
+      <h2>Gain over plain EGGROLL, by learning rate</h2>
+      <p>Test reward at the last evaluation, minus plain EGGROLL with the same seed. Dots are single seeds, lines join the means.</p>
       <div class="chart"><canvas id="c-effect" aria-label="Gate effect by learning rate"></canvas></div>
       <div class="legend" id="lg-effect"></div>
     </div>
@@ -129,7 +129,9 @@ tbody tr:hover td { background: var(--wash); }
     <div class="panel"><h2>Test reward</h2><div class="chart"><canvas id="c-test"></canvas></div></div>
     <div class="panel"><h2>Train reward (fresh problems)</h2><div class="chart"><canvas id="c-train"></canvas></div></div>
     <div class="panel"><h2>Train reward minus matching baseline</h2><div class="chart"><canvas id="c-dtrain"></canvas></div></div>
-    <div class="panel"><h2>Gate coefficient γ</h2><div class="chart"><canvas id="c-gamma"></canvas></div></div>
+    <div class="panel"><h2>Gate coefficient γ (gated runs)</h2><div class="chart"><canvas id="c-gamma"></canvas></div></div>
+    <div class="panel"><h2>Learning rate relative to start (TPA runs)</h2><div class="chart"><canvas id="c-lrx"></canvas></div></div>
+    <div class="panel"><h2>Step size relative to the weights</h2><div class="chart"><canvas id="c-steprel"></canvas></div></div>
   </section>
 
   <section class="panel">
@@ -170,7 +172,14 @@ function paired(g, f) {  // [seed, f(gated) - f(baseline)] for seeds both have
 
 function describe(g) {
   const h = g.hparams, bits = [];
-  if (!g.gated) return "plain";
+  if (g.method === "plain") return "plain";
+  if (g.method === "tpa") {
+    bits.push("TPA damping " + (h.tpa_damping ?? 16));
+    if (h.tpa_smoothing !== undefined && h.tpa_smoothing !== 0.3) bits.push("smoothing=" + h.tpa_smoothing);
+    if (h.tpa_scale !== undefined && h.tpa_scale !== 1) bits.push("scale=" + h.tpa_scale);
+    if (h.tpa_max_factor !== undefined && h.tpa_max_factor !== 10) bits.push("max×" + h.tpa_max_factor);
+    return bits.join(" ");
+  }
   if ((h.gate_gain ?? 1) >= 1e6) return `W=${h.gate ?? 8} forced on`;
   bits.push("W=" + (h.gate ?? 8));
   if (h.gate_beta !== undefined && h.gate_beta !== 0.9) bits.push("β=" + h.gate_beta);
@@ -179,7 +188,9 @@ function describe(g) {
   if (h.gate_gain !== undefined && h.gate_gain !== 1) bits.push(h.gate_gain >= 1e6 ? "forced on" : "gain=" + h.gate_gain);
   return bits.join(" ");
 }
-const isDefaultGate = g => g.gated && describe(g) === "W=8";
+const isDefaultGate = g => g.method === "gated" && describe(g) === "W=8";
+const isDefaultTpa = g => g.method === "tpa" && describe(g) === "TPA damping 4";  // the grid's setting
+const IN_GRID = { plain: g => g.method === "plain", gated: isDefaultGate, tpa: isDefaultTpa };
 
 // ---------- selection: each selected group keeps its color slot until deselected ----------
 let sel = new Map();
@@ -200,9 +211,12 @@ const lrName = lr => lr.toExponential().replace("+", "");
 const PRESETS = [
   ["Seeds at lr 3e-4", ["base", "w8"]],
   ["Gated across learning rates", lrs.map(lr => D.groups.find(g => g.lr === lr && isDefaultGate(g))?.label)],
-  ["Plain across learning rates", lrs.map(lr => D.groups.find(g => g.lr === lr && !g.gated)?.label)],
-  ["lr 1e-3", ["base_lr1e-3", "w8_lr1e-3", "w8_add_lr1e-3"]],
-  ["Highest learning rate", (() => { const lr = lrs[lrs.length - 1]; return D.groups.filter(g => g.lr === lr && (!g.gated || isDefaultGate(g))).map(g => g.label); })()],
+  ["TPA across learning rates", lrs.map(lr => D.groups.find(g => g.lr === lr && isDefaultTpa(g))?.label)],
+  ["Plain across learning rates", lrs.map(lr => D.groups.find(g => g.lr === lr && g.method === "plain")?.label)],
+  ["Plain, gated, TPA at 1e-3", ["base_lr1e-3", "w8_lr1e-3", "tpa_lr1e-3", "tpa_d16_lr1e-3"]],
+  ["Plain, gated, TPA at 1.5e-3", ["base_lr1.5e-3", "w8_lr1.5e-3", "tpa_lr1.5e-3"]],
+  ["Plain, gated, TPA at 2e-3", ["base_lr2e-3", "w8_lr2e-3", "tpa_lr2e-3"]],
+  ["Gate floor at 1e-3", ["base_lr1e-3", "w8_lr1e-3", "w8_add_lr1e-3"]],
   ["Gate settings", ["base", "w4", "w8", "w16", "w8_b0.8", "w8_b0.95", "w8_rate0.3", "w8_add"]],
   ["Forced momentum", ["base", "w8", "w8_forced"]],
 ].map(([n, ls]) => [n, ls.filter(l => l && BY_LABEL[l])]).filter(([, ls]) => ls.length);
@@ -253,21 +267,20 @@ function lineSet(label, pts, color, dashed, faint) {
 
 function groupCharts() {
   const w = +document.getElementById("smooth").value, showSeeds = document.getElementById("seeds").checked;
-  const sets = { test: [], train: [], dtrain: [], gamma: [] };
+  const sets = { test: [], train: [], dtrain: [], gamma: [], lrx: [], steprel: [] };
   const order = [...sel.entries()].sort((a, b) => a[1] - b[1]);
   for (const [key, slot] of order) {
-    const g = GROUP[key], c = slotColor(slot), dash = !g.gated, rs = runsOf(g);
+    const g = GROUP[key], c = slotColor(slot), dash = g.method === "plain", rs = runsOf(g);
+    const series = k => rs.map(r => r.train.map(t => ({ x: t[0], y: t[TI[k]] })).filter(p => Number.isFinite(p.y)));
     const testS = rs.map(r => r.test.map(([x, y]) => ({ x, y })));
     const trainS = rs.map(r => smoothSeries(r.train.map(t => ({ x: t[0], y: t[TI.train_reward] })), w));
-    const gammaS = rs.map(r => r.train.map(t => ({ x: t[0], y: t[TI.vel_gamma] })).filter(p => Number.isFinite(p.y)));
-    if (showSeeds && rs.length > 1) {
-      testS.forEach((s, i) => sets.test.push(lineSet(`${g.label} seed ${rs[i].seed}`, s, c, dash, true)));
-      trainS.forEach((s, i) => sets.train.push(lineSet(`${g.label} seed ${rs[i].seed}`, s, c, dash, true)));
-      if (g.gated) gammaS.forEach((s, i) => sets.gamma.push(lineSet(`${g.label} seed ${rs[i].seed}`, s, c, dash, true)));
+    const per = { test: testS, train: trainS, steprel: series("step_rel") };
+    if (g.method === "gated") per.gamma = series("vel_gamma");
+    if (g.method === "tpa") per.lrx = series("lr").map(s => s.map(p => ({ x: p.x, y: p.y / g.lr })));
+    for (const [k, ss] of Object.entries(per)) {
+      if (showSeeds && rs.length > 1) ss.forEach((s, i) => sets[k].push(lineSet(`${g.label} seed ${rs[i].seed}`, s, c, dash, true)));
+      sets[k].push(lineSet(g.label, meanAcross(ss), c, dash));
     }
-    sets.test.push(lineSet(g.label, meanAcross(testS), c, dash));
-    sets.train.push(lineSet(g.label, meanAcross(trainS), c, dash));
-    if (g.gated) sets.gamma.push(lineSet(g.label, meanAcross(gammaS), c, dash));
     const b = g.baseline && GROUP[g.baseline];
     if (g.gated && b) {
       const bs = Object.fromEntries(runsOf(b).map(r => [r.seed, smoothSeries(r.train.map(t => ({ x: t[0], y: t[TI.train_reward] })), w)]));
@@ -283,8 +296,10 @@ function groupCharts() {
   draw("c-train", sets.train, baseOpts(w > 1 ? `train reward, ${w}-step mean` : "train reward"));
   draw("c-dtrain", sets.dtrain, baseOpts("Δ train reward", { zero: true }));
   draw("c-gamma", sets.gamma, baseOpts("γ", { zero: true }));
+  draw("c-lrx", sets.lrx, baseOpts("lr ÷ starting lr"));
+  draw("c-steprel", sets.steprel, baseOpts("‖step‖ ÷ ‖W‖"));
   document.getElementById("lg-sel").innerHTML = order.map(([k, s]) =>
-    `<span><i class="${GROUP[k].gated ? "" : "dash"}" style="border-top-color:${slotColor(s)}"></i>${GROUP[k].label}</span>`).join("")
+    `<span><i class="${GROUP[k].method !== "plain" ? "" : "dash"}" style="border-top-color:${slotColor(s)}"></i>${GROUP[k].label}</span>`).join("")
     || `<span class="empty">Nothing selected. Pick a comparison above or tick rows in the table.</span>`;
   document.getElementById("selcount").textContent = `${sel.size} of ${MAX_SEL} selected`;
   document.querySelectorAll("#presets button").forEach(b => {
@@ -294,18 +309,20 @@ function groupCharts() {
 }
 
 // ---------- learning-rate charts ----------
-// Plain groups and default-gate groups, one point per learning rate; other settings are the same across the grid.
-function lrRows(gated, f) {
-  return D.groups.filter(g => gated ? isDefaultGate(g) : !g.gated).map(g => ({ lr: g.lr,
+// One point per learning rate for each method's grid setting (plain, gated W = 8, TPA damping 4); everything else is
+// the same across the grid.
+const METHODS = [["plain", "Plain EGGROLL", 1, true, 0.96], ["gated", "Gated momentum", 0, false, 1.0], ["tpa", "TPA", 2, false, 1.04]];
+function lrRows(kind, f) {
+  return D.groups.filter(IN_GRID[kind]).map(g => ({ lr: g.lr,
     vals: runsOf(g).filter(r => r.done).map(r => [r.seed, f(r)]).filter(p => Number.isFinite(p[1])) }))
     .filter(r => r.vals.length).sort((a, b) => a.lr - b.lr);
 }
-function effectRows(f) {
-  return D.groups.filter(isDefaultGate).filter(g => g.baseline).map(g => ({ lr: g.lr, vals: paired(g, f) }))
+function effectRows(kind, f) {
+  return D.groups.filter(IN_GRID[kind]).filter(g => g.baseline).map(g => ({ lr: g.lr, vals: paired(g, f) }))
     .filter(r => r.vals.length).sort((a, b) => a.lr - b.lr);
 }
 function lrDatasets(series) {  // series: [[label, rows, color, dashed, xshift]]
-  return series.flatMap(([label, rows, c, dashed, k]) => [
+  return series.filter(s => s[1].length).flatMap(([label, rows, c, dashed, k]) => [
     { type: "scatter", label: label + ", seed", data: rows.flatMap(r => r.vals.map(([s, y]) => ({ x: r.lr * k, y, seed: s, lr: r.lr }))),
       backgroundColor: alpha(c, 0.45), borderColor: css("--surface"), borderWidth: 1.5, pointRadius: 4.5, pointHoverRadius: 6 },
     { type: "line", label, data: rows.map(r => ({ x: r.lr * k, y: mean(r.vals.map(p => p[1])), lr: r.lr, n: r.vals.length })),
@@ -324,43 +341,46 @@ function lrOpts(yTitle, zero, fmtY = fmt) {
   return o;
 }
 const legendHTML = items => items.map(([label, c, dashed]) => `<span><i class="${dashed ? "dash" : ""}" style="border-top-color:${c}"></i>${label}</span>`).join("");
-const LRS = [...new Set(D.groups.filter(g => !g.gated || isDefaultGate(g)).map(g => g.lr))].sort((a, b) => a - b);
+const LRS = [...new Set(D.groups.filter(g => Object.values(IN_GRID).some(f => f(g))).map(g => g.lr))].sort((a, b) => a - b);
 const START = mean(D.runs.map(r => testAt(r, 0)).filter(Number.isFinite));
+const present = kind => D.groups.some(IN_GRID[kind]);
 
 function lrCharts() {
-  const cp = slotColor(1), cg = slotColor(0), lastTest = r => testAt(r, LAST_EVAL);
-  const plain = lrRows(false, lastTest), gated = lrRows(true, lastTest);
-  const ds = lrDatasets([["Plain EGGROLL", plain, cp, true, 0.97], ["Gated", gated, cg, false, 1.03]]);
+  const lastTest = r => testAt(r, LAST_EVAL), ms = METHODS.filter(([k]) => present(k));
+  const legend = ms.map(([, label, s, dash]) => [label, slotColor(s), dash]);
+  const ds = lrDatasets(ms.map(([k, label, s, dash, x]) => [label, lrRows(k, lastTest), slotColor(s), dash, x]));
   ds.push({ type: "line", label: "Untrained model", data: [{ x: LRS[0] / 1.35, y: START }, { x: LRS[LRS.length - 1] * 1.35, y: START }],
     borderColor: css("--muted"), borderWidth: 1.25, borderDash: [2, 3], pointRadius: 0, faint: true });
   draw("c-lr", ds, lrOpts(`test reward at step ${LAST_EVAL}`));
-  document.getElementById("lg-lr").innerHTML = legendHTML([["Plain EGGROLL", cp, true], ["Gated momentum", cg, false]])
+  document.getElementById("lg-lr").innerHTML = legendHTML(legend)
     + `<span><i class="dash" style="border-top-color:var(--muted)"></i>Untrained model (${fmt(START)})</span>`;
 
-  draw("c-lrtrain", lrDatasets([["Plain EGGROLL", lrRows(false, trainMean), cp, true, 0.97], ["Gated", lrRows(true, trainMean), cg, false, 1.03]]),
+  draw("c-lrtrain", lrDatasets(ms.map(([k, label, s, dash, x]) => [label, lrRows(k, trainMean), slotColor(s), dash, x])),
     lrOpts("train reward, mean over steps"));
-  document.getElementById("lg-lrtrain").innerHTML = legendHTML([["Plain EGGROLL", cp, true], ["Gated momentum", cg, false]]);
+  document.getElementById("lg-lrtrain").innerHTML = legendHTML(legend);
 
-  const c1 = slotColor(0), c2 = slotColor(2);
-  draw("c-effect", lrDatasets([[`Δ test@${LAST_EVAL}`, effectRows(lastTest), c1, false, 0.97], ["Δ train mean", effectRows(trainMean), c2, false, 1.03]]),
-    lrOpts("gated − plain reward", true, sfmt));
-  document.getElementById("lg-effect").innerHTML = legendHTML([[`Δ test reward at step ${LAST_EVAL}`, c1], ["Δ train reward, mean over steps", c2]]);
+  const ctl = ms.filter(([k]) => k !== "plain");
+  draw("c-effect", lrDatasets(ctl.map(([k, label, s, , x]) => [label, effectRows(k, lastTest), slotColor(s), false, x])),
+    lrOpts(`Δ test reward at step ${LAST_EVAL}`, true, sfmt));
+  document.getElementById("lg-effect").innerHTML = legendHTML(ctl.map(([, label, s]) => [label + " − plain", slotColor(s)]));
 
   // usable range: learning rates whose mean final test reward is at least the untrained model's
   const range = rows => { const ok = rows.filter(r => mean(r.vals.map(p => p[1])) >= START - 0.005).map(r => r.lr);
     return ok.length ? `${lrName(Math.min(...ok))} to ${lrName(Math.max(...ok))}` : "none"; };
-  const byLr = Object.fromEntries(effectRows(lastTest).map(r => [r.lr, r.vals]));
-  const pm = Object.fromEntries(plain.map(r => [r.lr, mean(r.vals.map(p => p[1]))]));
-  const gm = Object.fromEntries(gated.map(r => [r.lr, mean(r.vals.map(p => p[1]))]));
-  const rowsHTML = LRS.map(lr => { const d = byLr[lr] || [], m = mean(d.map(p => p[1])), w = d.filter(p => p[1] > 0).length;
-    return `<tr><td class="l">${lrName(lr)}</td><td class="num">${fmt(pm[lr])}</td><td class="num">${fmt(gm[lr])}</td>
-      <td class="num ${m > 0.02 ? "up" : m < -0.02 ? "down" : ""}">${sfmt(m)}</td><td class="num">${d.length ? `${w}/${d.length}` : "–"}</td></tr>`; }).join("");
-  document.getElementById("facts").innerHTML = `<h2>Where training helps</h2>
-    <div class="fact"><span>Plain EGGROLL ends at or above the untrained model for lr</span><b>${range(plain)}</b></div>
-    <div class="fact"><span>Gated momentum does for lr</span><b>${range(gated)}</b></div>
-    <div class="table-wrap"><table><thead><tr><th class="l">lr</th><th>Plain</th><th>Gated</th><th>Δ</th><th>Gated wins</th></tr></thead>
-    <tbody>${rowsHTML}</tbody></table></div>
-    <p>Test reward at step ${LAST_EVAL}, mean over finished seeds. Differences under about 0.03 are within evaluation noise.</p>`;
+  const meanBy = rows => Object.fromEntries(rows.map(r => [r.lr, mean(r.vals.map(p => p[1]))]));
+  const means = Object.fromEntries(ms.map(([k]) => [k, meanBy(lrRows(k, lastTest))]));
+  const gains = Object.fromEntries(ctl.map(([k]) => [k, Object.fromEntries(effectRows(k, lastTest).map(r => [r.lr, r.vals]))]));
+  const deltaCell = d => { if (!d || !d.length) return `<td class="num">–</td>`; const m = mean(d.map(p => p[1])), w = d.filter(p => p[1] > 0).length;
+    return `<td class="num ${m > 0.02 ? "up" : m < -0.02 ? "down" : ""}">${sfmt(m)} <span class="sd">${w}/${d.length}</span></td>`; };
+  const rowsHTML = LRS.map(lr => `<tr><td class="l">${lrName(lr)}</td>`
+    + ms.map(([k]) => `<td class="num">${fmt(means[k][lr])}</td>`).join("")
+    + ctl.map(([k]) => deltaCell(gains[k][lr])).join("") + "</tr>").join("");
+  document.getElementById("facts").innerHTML = `<h2>Where training helps</h2>`
+    + ms.map(([k, label]) => `<div class="fact"><span>${label} ends at or above the untrained model for lr</span><b>${range(lrRows(k, lastTest))}</b></div>`).join("")
+    + `<div class="table-wrap"><table><thead><tr><th class="l">lr</th>${ms.map(([, label]) => `<th>${label.split(" ")[0]}</th>`).join("")}`
+    + ctl.map(([, label]) => `<th>Δ ${label.split(" ")[0]}</th>`).join("") + `</tr></thead><tbody>${rowsHTML}</tbody></table></div>
+    <p>Test reward at step ${LAST_EVAL}, mean over finished seeds; Δ is against plain with the same seed, with seeds won.
+      Differences under about 0.03 are within evaluation noise.</p>`;
 }
 
 // ---------- table ----------
@@ -374,7 +394,8 @@ const COLS = [
   { k: "train", t: "Train mean", num: true, stat: g => runsOf(g).map(trainMean).filter(Number.isFinite) },
   { k: "dtest", t: `Δ test@${LAST_EVAL}`, num: true, delta: true, stat: g => paired(g, r => testAt(r, LAST_EVAL)).map(p => p[1]) },
   { k: "dtrain", t: "Δ train", num: true, delta: true, stat: g => paired(g, trainMean).map(p => p[1]) },
-  { k: "gamma", t: "Mean γ", num: true, stat: g => g.gated ? runsOf(g).map(gammaMean).filter(Number.isFinite) : [] },
+  { k: "gamma", t: "Mean γ", num: true, stat: g => g.method === "gated" ? runsOf(g).map(gammaMean).filter(Number.isFinite) : [] },
+  { k: "lrend", t: "TPA lr ÷ start", num: true, stat: g => g.method === "tpa" ? runsOf(g).filter(r => r.done).map(r => r.train[r.train.length - 1][TI.lr] / g.lr).filter(Number.isFinite) : [] },
 ];
 let sortK = "lr", sortDir = 1;
 function cell(c, g) {
@@ -401,7 +422,7 @@ function table() {
   document.querySelector("#tbl tbody").innerHTML = gs.map(g => {
     const s = sel.get(g.key), on = s !== undefined;
     return `<tr class="${on ? "sel" : ""}"><td><input type="checkbox" id="cb-${g.label}" data-k="${encodeURIComponent(g.key)}" ${on ? "checked" : ""} aria-label="Chart ${g.label}">`
-      + `<span class="sw ${g.gated ? "" : "base"}" style="background:${on ? slotColor(s) : "transparent"}"></span></td>`
+      + `<span class="sw ${g.method !== "plain" ? "" : "base"}" style="background:${on ? slotColor(s) : "transparent"}"></span></td>`
       + COLS.map(c => cell(c, g)).join("") + "</tr>";
   }).join("");
 }
