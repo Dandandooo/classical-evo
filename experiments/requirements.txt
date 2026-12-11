@@ -1,0 +1,10 @@
+# EGGROLL experiments (egglab). Install with: pip install -r experiments/requirements.txt
+torch>=2.4
+transformers>=5.17        # Qwen3.5 support
+datasets>=4.5
+numpy
+pandas
+matplotlib
+pytest
+# optional, GPU only: fast linear-attention kernels for Qwen3.5 (checked against the reference before use)
+# flash-linear-attention

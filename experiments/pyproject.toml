@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "egglab"
+version = "0.3.0"
+description = "EGGROLL evolution-strategies experiments on GSM8K: hyperparameter survey and lexicase selection"
+requires-python = ">=3.10"
+dependencies = ["torch>=2.4", "transformers>=5.17", "datasets>=4.5", "numpy", "pandas", "matplotlib"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools]
+packages = ["egglab"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
