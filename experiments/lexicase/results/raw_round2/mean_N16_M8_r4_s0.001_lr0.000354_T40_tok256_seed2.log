@@ -1,0 +1,48 @@
+== mean_N16_M8_r4_s0.001_lr0.000354_T40_tok256_seed2
+step 0 val_acc 0.270 (truncated answers 76%)
+step 1 train_reward 0.312 best_member 0.500 trunc 0.63 drift/sigma 0.10 [38s]
+step 2 train_reward 0.180 best_member 0.375 trunc 0.76 drift/sigma 0.13 [36s]
+step 3 train_reward 0.273 best_member 0.500 trunc 0.75 drift/sigma 0.16 [36s]
+step 4 train_reward 0.203 best_member 0.500 trunc 0.77 drift/sigma 0.17 [36s]
+step 5 train_reward 0.008 best_member 0.125 trunc 0.89 drift/sigma 0.20 [37s]
+step 6 train_reward 0.312 best_member 0.625 trunc 0.74 drift/sigma 0.21 [36s]
+step 7 train_reward 0.430 best_member 0.750 trunc 0.62 drift/sigma 0.23 [36s]
+step 8 train_reward 0.188 best_member 0.375 trunc 0.66 drift/sigma 0.25 [37s]
+step 9 train_reward 0.242 best_member 0.375 trunc 0.71 drift/sigma 0.26 [38s]
+step 10 train_reward 0.117 best_member 0.375 trunc 0.84 drift/sigma 0.28 [37s]
+step 10 val_acc 0.295 (truncated answers 74%)
+step 11 train_reward 0.242 best_member 0.500 trunc 0.55 drift/sigma 0.29 [37s]
+step 12 train_reward 0.297 best_member 0.500 trunc 0.55 drift/sigma 0.31 [35s]
+step 13 train_reward 0.242 best_member 0.625 trunc 0.69 drift/sigma 0.31 [37s]
+step 14 train_reward 0.305 best_member 0.625 trunc 0.73 drift/sigma 0.34 [36s]
+step 15 train_reward 0.219 best_member 0.500 trunc 0.66 drift/sigma 0.35 [39s]
+step 16 train_reward 0.312 best_member 0.625 trunc 0.59 drift/sigma 0.36 [36s]
+step 17 train_reward 0.320 best_member 0.625 trunc 0.59 drift/sigma 0.37 [35s]
+step 18 train_reward 0.273 best_member 0.500 trunc 0.60 drift/sigma 0.39 [37s]
+step 19 train_reward 0.461 best_member 0.750 trunc 0.46 drift/sigma 0.40 [35s]
+step 20 train_reward 0.305 best_member 0.500 trunc 0.57 drift/sigma 0.41 [36s]
+step 20 val_acc 0.325 (truncated answers 64%)
+step 21 train_reward 0.102 best_member 0.375 trunc 0.84 drift/sigma 0.43 [35s]
+step 22 train_reward 0.367 best_member 0.625 trunc 0.45 drift/sigma 0.44 [37s]
+step 23 train_reward 0.250 best_member 0.500 trunc 0.57 drift/sigma 0.44 [35s]
+step 24 train_reward 0.398 best_member 0.500 trunc 0.39 drift/sigma 0.45 [37s]
+step 25 train_reward 0.195 best_member 0.500 trunc 0.68 drift/sigma 0.46 [35s]
+step 26 train_reward 0.297 best_member 0.500 trunc 0.54 drift/sigma 0.47 [39s]
+step 27 train_reward 0.438 best_member 0.875 trunc 0.50 drift/sigma 0.48 [36s]
+step 28 train_reward 0.414 best_member 0.750 trunc 0.38 drift/sigma 0.48 [37s]
+step 29 train_reward 0.281 best_member 0.625 trunc 0.64 drift/sigma 0.49 [37s]
+step 30 train_reward 0.258 best_member 0.500 trunc 0.60 drift/sigma 0.50 [36s]
+step 30 val_acc 0.330 (truncated answers 60%)
+step 31 train_reward 0.141 best_member 0.375 trunc 0.68 drift/sigma 0.51 [36s]
+step 32 train_reward 0.211 best_member 0.375 trunc 0.54 drift/sigma 0.51 [35s]
+step 33 train_reward 0.430 best_member 0.750 trunc 0.34 drift/sigma 0.52 [37s]
+step 34 train_reward 0.258 best_member 0.500 trunc 0.58 drift/sigma 0.53 [37s]
+step 35 train_reward 0.305 best_member 0.500 trunc 0.55 drift/sigma 0.54 [35s]
+step 36 train_reward 0.281 best_member 0.375 trunc 0.52 drift/sigma 0.54 [35s]
+step 37 train_reward 0.367 best_member 0.625 trunc 0.44 drift/sigma 0.55 [35s]
+step 38 train_reward 0.156 best_member 0.375 trunc 0.69 drift/sigma 0.55 [36s]
+step 39 train_reward 0.383 best_member 0.625 trunc 0.52 drift/sigma 0.56 [36s]
+step 40 train_reward 0.281 best_member 0.500 trunc 0.45 drift/sigma 0.56 [35s]
+step 40 val_acc 0.395 (truncated answers 44%)
+test_acc 0.386 at the best-validation checkpoint (step 40); base 0.235
+done in 27.9 min, 36s/step, peak 10.8 GB

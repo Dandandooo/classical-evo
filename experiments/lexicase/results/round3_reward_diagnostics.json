@@ -1,0 +1,20 @@
+{
+ "base_acc": 0.4531,
+ "population_acc": 0.3721,
+ "best_member_acc": 0.4375,
+ "coverage": 0.8594,
+ "finished": 0.709,
+ "has_answer_line": 0.7119,
+ "acc_if_finished": 0.4959,
+ "acc_if_cut_off": 0.0705,
+ "cases_solved_by_none": 0.1406,
+ "cases_solved_by_all": 0.0156,
+ "wrong_with_answer_line": 0.5816,
+ "wrong_closeness": 0.5771,
+ "graded_mean": 0.4507,
+ "graded_best_member": 0.5095,
+ "binary_mad_zero": 0.9375,
+ "graded_mad_zero": 0.5,
+ "graded_mad_mean": 0.0732,
+ "eps_recommended": 0.1
+}
