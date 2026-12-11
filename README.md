@@ -22,7 +22,31 @@ Objective datasets:
 - GSM8K (Pass@1)
 - Math500 (Pass@1)
 
+## Approaches in progress (branches)
 
+We are trying approaches in parallel, so work in progress lives on its own branch rather than on `main`.
+None of these is merged yet; each branch's commit messages (and its README or `docs/`, where it has them) describe its flags and results.
+Check one out with `git switch <branch>`.
+
+Mutation momentum (Daniel):
+
+| Branch | What it tries |
+| --- | --- |
+| `es-signal` | Shared baseline the momentum branches build on: signal diagnostics (flipped/tied/pairs_split, step_rel), a bfloat16 rounding-compensated update, `--fitness pair`, and a small fixed-train-set overfit check. |
+| `momentum-history` | Re-apply past generations' mutations decayed by β^age, normalised so `lr` keeps its meaning. |
+| `momentum-carry` | Carry the strongest antithetic pairs into the next generation in place of fresh samples, and log how they do when retested. |
+| `momentum-guided` | Mix past update directions into every perturbation and re-apply them scaled by their measured slope. |
+| `momentum-gated` | Heavy-ball velocity applied only as far as a probe pair shows it holds on unseen prompts; learning-rate robustness sweep, HTML run report, comparison with TPA. |
+| `momentum-evidence` | Agreement fitness: scale each step by how reproducible its pair gaps are across prompts. |
+| `momentum-subspace` | Persistent-subspace ES: keep low-rank bases across generations and sample only a small core per member. |
+| `momentum-tpa` | Two-point step-size adaptation of the learning rate, plus a lower-memory Qwen3.5 prefill kernel. |
+| `pair-rank-and-momentum` | Per-pair prompts, rank fitness, history and carried-pair momentum together, with write-ups in `docs/momentum.md` and `docs/pair_rank.md`. |
+
+Other members' branches:
+
+| Branch | What it tries |
+| --- | --- |
+| `safe-mutation-scaling` | Safe mutation scaling. |
 
 ## Development
 
