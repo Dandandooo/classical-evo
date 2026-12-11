@@ -1,0 +1,36 @@
+{
+ "model": "Qwen/Qwen3.5-4B",
+ "eval_size": 200,
+ "limits": {
+  "64": {
+   "accuracy": 0.07,
+   "cut_off": 0.98,
+   "mean_tokens": 63.845
+  },
+  "128": {
+   "accuracy": 0.285,
+   "cut_off": 0.76,
+   "mean_tokens": 118.695
+  },
+  "256": {
+   "accuracy": 0.73,
+   "cut_off": 0.275,
+   "mean_tokens": 180.41
+  },
+  "384": {
+   "accuracy": 0.88,
+   "cut_off": 0.06999999999999995,
+   "mean_tokens": 198.185
+  }
+ },
+ "samples": [
+  {
+   "answer": "18",
+   "completion": "Janet starts with 16 eggs. She uses 3 for breakfast and 4 for muffins, totaling 7 eggs used. Subtracting these from the total gives $16 - 7 = 9$ eggs remaining to sell. At a price of $2 per egg, her daily earnings are $9 \\times 2 = 18$ dollars.\n\n#### 18\n"
+  },
+  {
+   "answer": "3",
+   "completion": "The robe requires 2 bolts of blue fiber. The white fiber requirement is half of the blue amount, which is $2 / 2 = 1$ bolt. Adding the blue and white bolts together ($2 + 1$) results in a total of 3 bolts.\n#### 3\n"
+  }
+ ]
+}

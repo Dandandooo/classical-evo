@@ -39,3 +39,8 @@ Code lives in `src/egg/`; entry points live in `scripts/`.
 Run (Nix, ROCm): `nix develop -c python scripts/train_gsm8k.py --population 32 --steps 200`
 
 Run (uv): `uv sync && uv run scripts/train_gsm8k.py`. Plain PyPI `torch` is the CUDA build; ROCm users need the PyTorch ROCm index.
+
+## Safe Mutation Scaling
+
+See [SAFE_MUTATION_SCALING.md](SAFE_MUTATION_SCALING.md) for the method, code map, reproduction steps and results,
+and [RUNPOD.md](RUNPOD.md) for running it on a GPU pod.

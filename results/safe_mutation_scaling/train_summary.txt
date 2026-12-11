@@ -1,0 +1,10 @@
+tag            seeds test start       test final   change train last 20% zero-signal steps min/step peak GB
+base               3      0.735     0.810 ± 0.010   +0.075          0.726                0%     0.82    36.8
+sms                3      0.735     0.815 ± 0.010   +0.080          0.750                0%     0.82    36.8
+
+sms minus base, final test accuracy per seed: seed 0: -0.005, seed 1: -0.005, seed 2: +0.025  | mean +0.005
+  per question, pooled over 3 seed(s) x 200 questions: sms right & base wrong = 50, base right & sms wrong = 47, exact McNemar p = 0.839 (treats seeds as independent, so it is optimistic; the interval below is the number to report)
+  mean difference +0.005, 95% bootstrap interval over questions [-0.030, +0.040]
+  -> no detectable difference (interval includes 0)
+
+Wrote logs/figs/train_base_vs_sms.png
